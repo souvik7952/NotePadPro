@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NotepadPro</title>
+<style>
+/* ============================================================
+   CSS VARIABLES — Light & Dark themes
+   ============================================================ */
+:root {
+  --bg:          #f4f0e8;
+  --bg2:         #ece8df;
+  --bg3:         #ddd8cf;
+  --surface:     #ffffff;
+  --border:      #c9c4bb;
+  --text:        #1a1a1a;
+  --text2:       #555;
+  --text3:       #999;
+  --accent:      #2563eb;
+  --accent-h:    #1d4ed8;
+  --tab-active:  #ffffff;
+  --tab-inactive:#e8e3db;
+  --danger:      #dc2626;
+  --success:     #16a34a;
+  --warn:        #d97706;
+  --ln-bg:       #ece8df;
+  --ln-color:    #aaa;
+  --scrollbar:   #ccc;
+  --overlay:     rgba(0,0,0,.4);
+  --shadow:      0 4px 20px rgba(0,0,0,.12);
+  --font-ui:     'Segoe UI','SF Pro Display',system-ui,sans-serif;
+  --font-mono:   'Cascadia Code','Consolas','JetBrains Mono','Courier New',monospace;
+  --fs-ui:       13px;
+  --fs-editor:   14px;
+  --tab-h:       36px;
+  --toolbar-h:   40px;
+  --status-h:    24px;
+  --title-h:     46px;
+}
+.dark {
+  --bg:          #1a1b1e;
+  --bg2:         #141517;
+  --bg3:         #0f1011;
+  --surface:     #25262b;
+  --border:      #373a40;
+  --text:        #e4e4e4;
+  --text2:       #aaa;
+  --text3:       #555;
+  --accent:      #4a90d9;
+  --accent-h:    #5a9fe8;
+  --tab-active:  #25262b;
+  --tab-inactive:#1a1b1e;
+  --danger:      #f87171;
+  --success:     #4ade80;
+  --warn:        #fbbf24;
+  --ln-bg:       #1f2023;
+  --ln-color:    #444;
+  --scrollbar:   #444;
+  --overlay:     rgba(0,0,0,.6);
+  --shadow:      0 4px 24px rgba(0,0,0,.4);
+}
+
+/* ============================================================
+   RESET & BASE
+   ============================================================ */
+*,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+html,body { height:100%; overflow:hidden; font-family:var(--font-ui); font-size:var(--fs-ui); background:var(--bg); color:var(--text); }
+button { cursor:pointer; border:none; background:none; font-family:var(--font-ui); font-size:var(--fs-ui); color:var(--text); }
+input,textarea { font-family:var(--font-ui); font-size:var(--fs-ui); color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:4px; }
+input:focus,textarea:focus { outline:none; border-color:var(--accent); }
+a { color:var(--accent); }
+
+/* ============================================================
+   APP SHELL
+   ============================================================ */
+#app { display:flex; flex-direction:column; height:100vh; width:100vw; }
+
+/* ── TITLE BAR ─────────────────────────────────────────────── */
+#titlebar {
+  display:flex; align-items:center;
+  height:var(--title-h); padding:0 14px;
+  background:var(--bg2); border-bottom:1px solid var(--border);
+  gap:10px; flex-shrink:0; user-select:none;
+}
+.logo { font-size:15px; font-weight:700; color:var(--accent); display:flex; align-items:center; gap:7px; letter-spacing:-.4px; }
+.logo svg { width:19px; height:19px; flex-shrink:0; }
+.spacer { flex:1; }
+.title-btns { display:flex; gap:6px; }
+.title-btn {
+  padding:5px 11px; border-radius:4px; font-size:12px;
+  background:var(--bg3); border:1px solid var(--border);
+  transition:background .12s;
+}
+.title-btn:hover { background:var(--border); }
+.title-btn.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+
+/* ── TAB BAR ────────────────────────────────────────────────── */
+#tabbar {
+  display:flex; align-items:flex-end;
+  height:var(--tab-h);
+  background:var(--bg2); border-bottom:1px solid var(--border);
+  overflow-x:auto; overflow-y:hidden; flex-shrink:0;
+  scrollbar-width:thin; scrollbar-color:var(--scrollbar) transparent;
+}
+#tabbar::-webkit-scrollbar { height:3px; }
+#tabbar::-webkit-scrollbar-thumb { background:var(--scrollbar); }
+
+.tab {
+  display:flex; align-items:center;
+  height:100%; padding:0 8px 0 13px;
+  min-width:100px; max-width:200px;
+  background:var(--tab-inactive); border-right:1px solid var(--border);
+  border-top:2px solid transparent;
+  cursor:pointer; gap:5px; flex-shrink:0;
+  transition:background .1s;
+}
+.tab:hover { background:var(--bg3); }
+.tab.active { background:var(--tab-active); border-top-color:var(--accent); }
+
+.tab-title {
+  flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font-size:12px; color:var(--text2);
+}
+.tab.active .tab-title { color:var(--text); font-weight:500; }
+.tab.modified .tab-title::after { content:'•'; color:var(--accent); margin-left:3px; }
+
+.tab-close {
+  width:17px; height:17px; border-radius:3px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:15px; line-height:1; color:var(--text3); flex-shrink:0;
+}
+.tab-close:hover { background:rgba(220,38,38,.12); color:var(--danger); }
+
+#tab-new {
+  width:34px; height:100%; display:flex; align-items:center;
+  justify-content:center; font-size:20px; color:var(--text3); flex-shrink:0;
+}
+#tab-new:hover { color:var(--accent); }
+
+/* ── TOOLBAR ────────────────────────────────────────────────── */
+#toolbar {
+  display:flex; align-items:center;
+  height:var(--toolbar-h); padding:0 6px;
+  background:var(--surface); border-bottom:1px solid var(--border);
+  gap:1px; flex-shrink:0; overflow-x:auto; overflow-y:hidden;
+  scrollbar-width:none;
+}
+#toolbar::-webkit-scrollbar { display:none; }
+
+.tb { /* toolbar button */
+  display:flex; align-items:center; gap:4px;
+  padding:5px 8px; border-radius:4px;
+  font-size:12px; color:var(--text2);
+  white-space:nowrap; transition:background .1s, color .1s; flex-shrink:0;
+}
+.tb:hover { background:var(--bg2); color:var(--text); }
+.tb.on { background:var(--accent); color:#fff; }
+.tb svg { width:13px; height:13px; flex-shrink:0; }
+.tsep { width:1px; height:20px; background:var(--border); margin:0 3px; flex-shrink:0; }
+.tsp { flex:1; }
+
+/* ── SEARCH BAR (inline collapsible) ────────────────────────── */
+#search-bar {
+  display:none; align-items:center; gap:7px;
+  padding:5px 12px;
+  background:var(--surface); border-bottom:1px solid var(--border); flex-shrink:0;
+}
+#search-bar.open { display:flex; }
+#search-input { flex:1; padding:5px 9px; font-family:var(--font-mono); font-size:12px; }
+#search-nav { display:flex; gap:3px; }
+#match-count { font-size:11px; color:var(--text3); white-space:nowrap; min-width:80px; }
+.search-opt { font-size:11px; display:flex; align-items:center; gap:3px; white-space:nowrap; }
+.sclose { font-size:16px; color:var(--text3); padding:2px 6px; border-radius:3px; }
+.sclose:hover { background:var(--bg2); color:var(--danger); }
+
+/* ── EDITOR CONTAINER ───────────────────────────────────────── */
+#main-content { flex:1; display:flex; flex-direction:column; overflow:hidden; position:relative; }
+#editor-wrap { flex:1; display:flex; overflow:hidden; position:relative; }
+
+/* line numbers */
+#line-numbers {
+  background:var(--ln-bg); border-right:1px solid var(--border);
+  color:var(--ln-color); font-family:var(--font-mono);
+  font-size:var(--fs-editor); line-height:1.6;
+  padding:12px 10px 12px 6px; text-align:right;
+  overflow:hidden; user-select:none; white-space:pre;
+  min-width:48px; flex-shrink:0;
+}
+
+/* wrapper stacks highlight layer + textarea */
+#editor-inner {
+  flex:1; position:relative; overflow:hidden;
+  background:var(--surface);
+}
+
+/* ── HIGHLIGHT OVERLAY ─────────────────────────────────────
+   Mirrors the textarea exactly. Sits behind it.
+   Text is transparent — only <mark> backgrounds show.
+──────────────────────────────────────────────────────────── */
+#hl-layer {
+  position:absolute; inset:0;
+  padding:12px 16px;
+  font-family:var(--font-mono); font-size:var(--fs-editor);
+  line-height:1.6; tab-size:4;
+  white-space:pre;
+  overflow:hidden;
+  pointer-events:none; user-select:none;
+  color:transparent;
+  z-index:1;
+  box-sizing:border-box; width:100%;
+  /* avoid layout shifts */
+  margin:0; border:0;
+}
+#hl-layer.wrap { white-space:pre-wrap; word-wrap:break-word; }
+
+/* every match — amber */
+#hl-layer mark.hl-all {
+  background:rgba(251,191,36,.4);
+  color:transparent; border-radius:2px;
+}
+/* current navigated match — orange + outline */
+#hl-layer mark.hl-cur {
+  background:rgba(234,88,12,.7);
+  color:transparent; border-radius:2px;
+  box-shadow:0 0 0 2px rgba(234,88,12,.85);
+}
+/* selection-mode: all occurrences of selected text — indigo */
+#hl-layer mark.hl-sel {
+  background:rgba(99,102,241,.35);
+  color:transparent; border-radius:2px;
+}
+
+/* the editor textarea */
+#editor {
+  position:absolute; inset:0;
+  resize:none; border:none; outline:none;
+  padding:12px 16px;
+  background:transparent; color:var(--text);
+  font-family:var(--font-mono); font-size:var(--fs-editor);
+  line-height:1.6; tab-size:4;
+  overflow-y:scroll; overflow-x:auto;
+  white-space:pre;
+  z-index:2;
+  caret-color:var(--text);
+  scrollbar-width:thin; scrollbar-color:var(--scrollbar) transparent;
+  box-sizing:border-box; width:100%; height:100%;
+}
+#editor.wrap { white-space:pre-wrap; overflow-x:hidden; }
+#editor::-webkit-scrollbar { width:8px; height:8px; }
+#editor::-webkit-scrollbar-thumb { background:var(--scrollbar); border-radius:4px; }
+#editor::selection      { background:rgba(37,99,235,.2); }
+#editor::-moz-selection { background:rgba(37,99,235,.2); }
+
+/* drop overlay */
+#drop-overlay {
+  display:none; position:absolute; inset:0;
+  background:rgba(37,99,235,.1); border:3px dashed var(--accent);
+  border-radius:4px; z-index:100;
+  align-items:center; justify-content:center;
+  font-size:18px; font-weight:600; color:var(--accent); pointer-events:none;
+}
+#drop-overlay.show { display:flex; }
+
+/* ── STATUS BAR ─────────────────────────────────────────────── */
+#statusbar {
+  display:flex; align-items:center;
+  height:var(--status-h); padding:0 12px;
+  background:var(--accent); color:rgba(255,255,255,.9);
+  font-size:11px; gap:12px; flex-shrink:0; user-select:none;
+}
+#statusbar .ssep { opacity:.4; }
+#status-autosave { margin-left:auto; font-weight:500; }
+
+/* ============================================================
+   MODALS
+   ============================================================ */
+.modal-bg {
+  display:none; position:fixed; inset:0;
+  background:var(--overlay); z-index:1000;
+  align-items:flex-start; justify-content:center; padding-top:80px;
+}
+.modal-bg.open { display:flex; }
+.modal {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:8px; box-shadow:var(--shadow);
+  width:460px; max-width:calc(100vw - 32px);
+  animation:mIn .15s ease;
+}
+@keyframes mIn { from{opacity:0;transform:translateY(-14px)} to{opacity:1;transform:translateY(0)} }
+.mhead {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:13px 18px; border-bottom:1px solid var(--border);
+  font-weight:600; font-size:14px;
+}
+.mclose { font-size:21px; color:var(--text3); line-height:1; }
+.mclose:hover { color:var(--danger); }
+.mbody { padding:18px; display:flex; flex-direction:column; gap:11px; }
+.mbody input { width:100%; padding:7px 10px; }
+.mfoot {
+  display:flex; gap:7px; padding:13px 18px;
+  border-top:1px solid var(--border); justify-content:flex-end;
+}
+.field-label { font-size:11px; color:var(--text2); margin-bottom:4px; font-weight:500; }
+
+.btn {
+  padding:7px 15px; border-radius:5px; font-size:13px; font-weight:500;
+  cursor:pointer; border:1px solid var(--border);
+  background:var(--bg2); color:var(--text); transition:background .1s;
+}
+.btn:hover { background:var(--bg3); }
+.btn-primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+.btn-primary:hover { background:var(--accent-h); border-color:var(--accent-h); }
+.btn-danger { background:var(--danger); color:#fff; border-color:var(--danger); }
+.replace-info { font-size:12px; color:var(--text3); min-height:16px; }
+
+/* ============================================================
+   TOOLS PANEL (side drawer)
+   ============================================================ */
+#tools-panel {
+  display:none; position:fixed; top:0; right:0;
+  width:560px; max-width:100vw; height:100vh;
+  background:var(--surface); border-left:1px solid var(--border);
+  box-shadow:-4px 0 24px rgba(0,0,0,.18);
+  z-index:500; flex-direction:column;
+}
+#tools-panel.open { display:flex; }
+#tpanel-head {
+  display:flex; align-items:center;
+  height:46px; padding:0 16px; border-bottom:1px solid var(--border); gap:8px; flex-shrink:0;
+}
+#tpanel-head h2 { font-size:14px; font-weight:600; flex:1; }
+
+#tool-tabs {
+  display:flex; padding:0 14px;
+  border-bottom:1px solid var(--border); flex-shrink:0;
+}
+.tool-tab {
+  padding:9px 14px; font-size:12px; font-weight:500;
+  color:var(--text3); border-bottom:2px solid transparent; cursor:pointer;
+}
+.tool-tab:hover { color:var(--text); }
+.tool-tab.on { color:var(--accent); border-bottom-color:var(--accent); }
+
+#tool-body { flex:1; overflow:auto; padding:16px; display:flex; flex-direction:column; gap:12px; }
+
+.tsection { display:flex; flex-direction:column; gap:7px; }
+.tsection > label {
+  font-size:11px; font-weight:600; color:var(--text2);
+  text-transform:uppercase; letter-spacing:.06em;
+}
+.tool-ta {
+  width:100%; resize:vertical; padding:9px 10px; min-height:120px;
+  font-family:var(--font-mono); font-size:12px;
+  border-radius:4px; line-height:1.5;
+}
+.tactions { display:flex; gap:7px; flex-wrap:wrap; }
+.tool-result {
+  background:var(--bg2); border:1px solid var(--border);
+  border-radius:4px; padding:10px; font-family:var(--font-mono);
+  font-size:12px; min-height:52px; max-height:320px;
+  overflow:auto; white-space:pre-wrap; word-break:break-all; line-height:1.5;
+  user-select:text; cursor:text;
+}
+.tool-result.err { color:var(--danger); background:rgba(220,38,38,.06); border-color:rgba(220,38,38,.3); }
+.tinfo { font-size:12px; min-height:17px; }
+.tool-search { width:100%; padding:6px 10px; font-family:var(--font-mono); font-size:12px; border-radius:4px; }
+
+/* JSON syntax colors */
+.jk  { color:#0284c7; }   /* key   */
+.js  { color:#16a34a; }   /* string */
+.jn  { color:#d97706; }   /* number */
+.jb  { color:#7c3aed; }   /* bool  */
+.jnl { color:#6b7280; }   /* null  */
+.dark .jk  { color:#38bdf8; }
+.dark .js  { color:#4ade80; }
+.dark .jn  { color:#fbbf24; }
+.dark .jb  { color:#a78bfa; }
+
+/* search highlight */
+mark.sh { background:#fbbf24; color:#000; border-radius:2px; }
+
+/* ============================================================
+   MISC
+   ============================================================ */
+::-webkit-scrollbar { width:8px; height:8px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--scrollbar); border-radius:4px; }
+
+/* Search match highlight — yellow like a real find bar */
+#editor::selection { background: #fbbf24; color: #000; }
+#editor::-moz-selection { background: #fbbf24; color: #000; }
+
+@media(max-width:600px) {
+  #tools-panel { width:100vw; }
+  #line-numbers { display:none; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ═══ TITLE BAR ═══ -->
+  <div id="titlebar">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+        <polyline points="14,2 14,8 20,8"/>
+        <line x1="16" y1="13" x2="8" y2="13"/>
+        <line x1="16" y1="17" x2="8" y2="17"/>
+        <polyline points="10,9 9,9 8,9"/>
+      </svg>
+      NotepadPro
+    </div>
+    <div class="spacer"></div>
+    <div class="title-btns">
+      <button id="btn-dark" class="title-btn">🌙 Dark</button>
+      <button id="btn-tools-open" class="title-btn">🔧 Tools</button>
+    </div>
+  </div>
+
+  <!-- ═══ TAB BAR ═══ -->
+  <div id="tabbar">
+    <!-- tabs injected by JS -->
+    <button id="tab-new" title="New Tab (Ctrl+N)">＋</button>
+  </div>
+
+  <!-- ═══ TOOLBAR ═══ -->
+  <div id="toolbar">
+    <!-- File -->
+    <button class="tb" id="tb-new" title="New Tab (Ctrl+N)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14,2 14,8 20,8"/></svg>New
+    </button>
+    <button class="tb" id="tb-open" title="Open File (Ctrl+O)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>Open
+    </button>
+    <button class="tb" id="tb-save" title="Save (Ctrl+S) — first save prompts for name; re-saves same file after">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17,21 17,13 7,13 7,21"/><polyline points="7,3 7,8 15,8"/></svg>Save
+    </button>
+    <button class="tb" id="tb-saveas" title="Save As — choose a new filename">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17,21 17,13 7,13 7,21"/><polyline points="7,3 7,8 15,8"/></svg>Save As
+    </button>
+    <div class="tsep"></div>
+    <!-- Edit -->
+    <button class="tb" id="tb-undo"   title="Undo (Ctrl+Z)">↩ Undo</button>
+    <button class="tb" id="tb-redo"   title="Redo (Ctrl+Y)">↪ Redo</button>
+    <button class="tb" id="tb-all"    title="Select All (Ctrl+A)">⬜ All</button>
+    <button class="tb" id="tb-copy"   title="Copy All Text">📋 Copy</button>
+    <button class="tb" id="tb-clear"  title="Clear Editor">🗑 Clear</button>
+    <div class="tsep"></div>
+    <!-- Search -->
+    <button class="tb" id="tb-find"    title="Find (Ctrl+F)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>Find
+    </button>
+    <button class="tb" id="tb-replace" title="Find & Replace (Ctrl+H)">⇄ Replace</button>
+    <div class="tsep"></div>
+    <!-- View -->
+    <button class="tb" id="tb-wrap"   title="Toggle Word Wrap">↵ Wrap</button>
+    <div class="tsp"></div>
+    <button class="tb" id="tb-fd"     title="Decrease Font Size">A−</button>
+    <button class="tb" id="tb-fi"     title="Increase Font Size">A+</button>
+  </div>
+
+  <!-- ═══ INLINE SEARCH BAR ═══ -->
+  <div id="search-bar">
+    <input type="text" id="search-input" placeholder="Find…" spellcheck="false" autocomplete="off">
+    <div id="search-nav">
+      <button class="btn" id="btn-prev" title="Previous (Shift+Enter)" style="padding:4px 9px">↑</button>
+      <button class="btn" id="btn-next" title="Next (Enter)"           style="padding:4px 9px">↓</button>
+    </div>
+    <span id="match-count"></span>
+    <label class="search-opt"><input type="checkbox" id="s-case"> Case</label>
+    <label class="search-opt"><input type="checkbox" id="s-regex"> Regex</label>
+    <button class="sclose" id="btn-sclose">✕</button>
+  </div>
+
+  <!-- ═══ MAIN CONTENT ═══ -->
+  <div id="main-content">
+    <div id="editor-wrap">
+      <div id="line-numbers"></div>
+      <div id="editor-inner">
+        <div id="hl-layer" aria-hidden="true"></div>
+        <textarea id="editor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+      </div>
+      <div id="drop-overlay">📂 Drop files here to open</div>
+    </div>
+  </div>
+
+  <!-- ═══ STATUS BAR ═══ -->
+  <div id="statusbar">
+    <span id="st-pos">Ln 1, Col 1</span>
+    <span class="ssep">|</span>
+    <span id="st-lines">Lines: 1</span>
+    <span class="ssep">|</span>
+    <span id="st-chars">Chars: 0</span>
+    <span class="ssep">|</span>
+    <span id="st-words">Words: 0</span>
+    <span class="ssep">|</span>
+    <span id="st-wrap">Wrap: Off</span>
+    <span class="ssep">|</span>
+    <span>UTF-8</span>
+    <span id="status-autosave"></span>
+  </div>
+
+</div><!-- /#app -->
+
+<!-- ═══ SAVE AS MODAL ═══ -->
+<div class="modal-bg" id="m-saveas">
+  <div class="modal">
+    <div class="mhead">Save File As <button class="mclose" data-close="m-saveas">×</button></div>
+    <div class="mbody">
+      <div>
+        <div class="field-label">File name <span style="color:var(--text3);font-weight:400">(will be saved as .txt)</span></div>
+        <input type="text" id="saveas-inp" placeholder="e.g. my-notes" autocomplete="off" spellcheck="false">
+      </div>
+      <div style="font-size:12px;color:var(--text3)">
+        💡 <strong style="color:var(--text2)">Chrome / Edge:</strong> you'll see a native "Save" dialog — choose your folder once and all future
+        <kbd style="background:var(--bg3);border:1px solid var(--border);border-radius:3px;padding:1px 5px;font-size:11px">Ctrl+S</kbd>
+        presses will write directly to that file with no dialog and no new download.<br>
+        <strong style="color:var(--text2)">Firefox:</strong> each save downloads a new copy (browser limitation).
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="btn btn-primary" id="saveas-ok">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;vertical-align:middle;margin-right:4px"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17,21 17,13 7,13 7,21"/><polyline points="7,3 7,8 15,8"/></svg>Save
+      </button>
+      <button class="btn" data-close="m-saveas">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ REPLACE MODAL ═══ -->
+<div class="modal-bg" id="m-replace">
+  <div class="modal">
+    <div class="mhead">Find &amp; Replace <button class="mclose" data-close="m-replace">×</button></div>
+    <div class="mbody">
+      <div><div class="field-label">Find</div><input type="text" id="r-find" spellcheck="false" autocomplete="off" placeholder="Search text…"></div>
+      <div><div class="field-label">Replace with</div><input type="text" id="r-with" spellcheck="false" autocomplete="off" placeholder="Replacement…"></div>
+      <div class="replace-info" id="r-info"></div>
+    </div>
+    <div class="mfoot">
+      <button class="btn" id="r-one">Replace</button>
+      <button class="btn btn-primary" id="r-all">Replace All</button>
+      <button class="btn" data-close="m-replace">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ RENAME MODAL ═══ -->
+<div class="modal-bg" id="m-rename">
+  <div class="modal">
+    <div class="mhead">Rename Tab <button class="mclose" data-close="m-rename">×</button></div>
+    <div class="mbody">
+      <div><div class="field-label">Tab name</div><input type="text" id="rename-inp" placeholder="Name…"></div>
+    </div>
+    <div class="mfoot">
+      <button class="btn btn-primary" id="rename-ok">Rename</button>
+      <button class="btn" data-close="m-rename">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ CLEAR CONFIRM MODAL ═══ -->
+<div class="modal-bg" id="m-clear">
+  <div class="modal">
+    <div class="mhead">Clear Content <button class="mclose" data-close="m-clear">×</button></div>
+    <div class="mbody"><p style="color:var(--text2)">Clear all content in this tab? This cannot be undone once you type again.</p></div>
+    <div class="mfoot">
+      <button class="btn btn-danger" id="clear-ok">Clear</button>
+      <button class="btn" data-close="m-clear">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TOOLS PANEL ═══ -->
+<div id="tools-panel">
+  <div id="tpanel-head">
+    <h2>🔧 Tools</h2>
+    <button class="btn" id="btn-tools-close">✕ Close</button>
+  </div>
+  <div id="tool-tabs">
+    <div class="tool-tab on" data-tool="base64">Base64</div>
+    <div class="tool-tab"   data-tool="json">JSON Formatter</div>
+  </div>
+  <div id="tool-body"><!-- rendered by JS --></div>
+</div>
+
+<!-- File picker -->
+<input type="file" id="file-input" accept="*/*" multiple style="display:none">
+
+<!-- ============================================================
+     MAIN SCRIPT
+     ============================================================ -->
+<script>
+"use strict";
+
+/* ────────────────────────────────────────────────────────────
+   STATE
+──────────────────────────────────────────────────────────── */
+const S = {
+  tabs:         [],   // Array of Tab objects
+  activeId:     null,
+  nextId:       1,
+  darkMode:     false,
+  fontSize:     14,
+  currentTool:  'base64',
+};
+
+/* Tab shape */
+function mkTab(title='Untitled', content='') {
+  return { id: S.nextId++, title, content, wrap: false, modified: false, scrollTop: 0, ss: 0, se: 0,
+           savedName: null,    /* last filename used for fallback download */
+           fileHandle: null    /* FileSystemFileHandle — set when File System Access API is used */ };
+}
+
+/* ────────────────────────────────────────────────────────────
+   STORAGE KEYS
+──────────────────────────────────────────────────────────── */
+const LS = { TABS:'npp_tabs', ACTIVE:'npp_active', DARK:'npp_dark', FONT:'npp_font' };
+
+/* ────────────────────────────────────────────────────────────
+   DOM REFS
+──────────────────────────────────────────────────────────── */
+const $  = id => document.getElementById(id);
+const ed = $('editor');
+const ln = $('line-numbers');
+const tb = $('tabbar');
+/* hl is declared after the HIGHLIGHT LAYER section below */
+
+/* ────────────────────────────────────────────────────────────
+   HELPERS
+──────────────────────────────────────────────────────────── */
+function activeTab() { return S.tabs.find(t => t.id === S.activeId) || null; }
+
+function flash(msg, ms=2200) {
+  const el = $('status-autosave');
+  el.textContent = msg;
+  setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, ms);
+}
+
+function closeModal(id) { $(id).classList.remove('open'); }
+function openModal(id)  { $(id).classList.add('open'); }
+
+/* ────────────────────────────────────────────────────────────
+   RENDER TABS
+──────────────────────────────────────────────────────────── */
+function renderTabs() {
+  [...tb.querySelectorAll('.tab')].forEach(e => e.remove());
+  const btn = $('tab-new');
+  S.tabs.forEach(tab => {
+    const el = document.createElement('div');
+    el.className = 'tab' + (tab.id === S.activeId ? ' active' : '') + (tab.modified ? ' modified' : '');
+    el.dataset.id = tab.id;
+
+    const ttl = document.createElement('div');
+    ttl.className = 'tab-title';
+    ttl.textContent = tab.title;
+    ttl.title = tab.title;
+
+    const cls = document.createElement('button');
+    cls.className = 'tab-close';
+    cls.innerHTML = '×';
+    cls.title = 'Close tab';
+
+    el.append(ttl, cls);
+    tb.insertBefore(el, btn);
+
+    el.addEventListener('click', e => { if (e.target !== cls) switchTab(tab.id); });
+    ttl.addEventListener('dblclick', () => openRenameFor(tab.id));
+    cls.addEventListener('click', () => closeTab(tab.id));
+  });
+}
+
+/* ────────────────────────────────────────────────────────────
+   SWITCH / NEW / CLOSE TABS
+──────────────────────────────────────────────────────────── */
+function stashCurrent() {
+  const t = activeTab();
+  if (!t) return;
+  t.content   = ed.value;
+  t.scrollTop = ed.scrollTop;
+  t.ss        = ed.selectionStart;
+  t.se        = ed.selectionEnd;
+}
+
+function switchTab(id) {
+  stashCurrent();
+  S.activeId = id;
+  const t = activeTab();
+  if (!t) return;
+
+  ed.value      = t.content;
+  ed.scrollTop  = t.scrollTop;
+  ed.className  = t.wrap ? 'wrap' : '';
+  $('tb-wrap').classList.toggle('on', t.wrap);
+  $('st-wrap').textContent = 'Wrap: ' + (t.wrap ? 'On' : 'Off');
+
+  try { ed.setSelectionRange(t.ss, t.se); } catch(_) {}
+  ed.focus();
+  renderTabs();
+  updateLineNums();
+  updateStatus();
+  save();
+}
+
+function newTab(title, content) {
+  const t = mkTab(title || 'Untitled', content || '');
+  S.tabs.push(t);
+  switchTab(t.id);
+}
+
+function closeTab(id) {
+  IDB.del(id); /* remove any stored file handle for this tab */
+  if (S.tabs.length === 1) {
+    const t = activeTab();
+    if (t) { t.content = ''; t.title = 'Untitled'; t.modified = false; ed.value = ''; renderTabs(); updateLineNums(); updateStatus(); save(); }
+    return;
+  }
+  const idx = S.tabs.findIndex(t => t.id === id);
+  S.tabs.splice(idx, 1);
+  if (S.activeId === id) {
+    switchTab(S.tabs[Math.min(idx, S.tabs.length - 1)].id);
+  } else {
+    renderTabs(); save();
+  }
+}
+
+/* ────────────────────────────────────────────────────────────
+   LINE NUMBERS
+──────────────────────────────────────────────────────────── */
+function updateLineNums() {
+  const n = ed.value.split('\n').length;
+  let s = '';
+  for (let i = 1; i <= n; i++) s += i + '\n';
+  ln.textContent = s;
+  ln.scrollTop   = ed.scrollTop;
+}
+
+/* ────────────────────────────────────────────────────────────
+   STATUS BAR
+──────────────────────────────────────────────────────────── */
+function updateStatus() {
+  const v   = ed.value;
+  const pos = ed.selectionStart;
+  const pre = v.substring(0, pos).split('\n');
+  $('st-pos').textContent   = `Ln ${pre.length}, Col ${pre[pre.length-1].length + 1}`;
+  $('st-lines').textContent = `Lines: ${v.split('\n').length}`;
+  $('st-chars').textContent = `Chars: ${v.length}`;
+  $('st-words').textContent = `Words: ${v.trim() ? v.trim().split(/\s+/).length : 0}`;
+}
+
+/* ────────────────────────────────────────────────────────────
+   WORD WRAP / FONT
+──────────────────────────────────────────────────────────── */
+function toggleWrap() {
+  const t = activeTab();
+  if (!t) return;
+  t.wrap = !t.wrap;
+  ed.className = t.wrap ? 'wrap' : '';
+  hl.className = ed.className;
+  $('tb-wrap').classList.toggle('on', t.wrap);
+  $('st-wrap').textContent = 'Wrap: ' + (t.wrap ? 'On' : 'Off');
+  save();
+}
+
+function changeFont(d) {
+  S.fontSize = Math.max(10, Math.min(30, S.fontSize + d));
+  const fs = S.fontSize + 'px';
+  ed.style.fontSize = fs;
+  ln.style.fontSize = fs;
+  hl.style.fontSize = fs;
+  localStorage.setItem(LS.FONT, S.fontSize);
+  updateLineNums();
+}
+
+/* ────────────────────────────────────────────────────────────
+   DARK MODE
+──────────────────────────────────────────────────────────── */
+function toggleDark() {
+  S.darkMode = !S.darkMode;
+  document.body.classList.toggle('dark', S.darkMode);
+  $('btn-dark').textContent = S.darkMode ? '☀️ Light' : '🌙 Dark';
+  localStorage.setItem(LS.DARK, S.darkMode ? '1' : '0');
+}
+
+/* ────────────────────────────────────────────────────────────
+   AUTOSAVE
+──────────────────────────────────────────────────────────── */
+let _saveTimer = null;
+function save() {
+  const t = activeTab();
+  if (t) t.content = ed.value;
+  clearTimeout(_saveTimer);
+  _saveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(LS.TABS,   JSON.stringify({ tabs: S.tabs, nextId: S.nextId }));
+      localStorage.setItem(LS.ACTIVE, S.activeId);
+      flash('✓ Saved');
+    } catch(e) { flash('⚠ Save failed'); }
+  }, 700);
+}
+
+/* ────────────────────────────────────────────────────────────
+   LOAD FROM STORAGE
+──────────────────────────────────────────────────────────── */
+function loadStorage() {
+  /* dark mode */
+  if (localStorage.getItem(LS.DARK) === '1') {
+    S.darkMode = true;
+    document.body.classList.add('dark');
+    $('btn-dark').textContent = '☀️ Light';
+  }
+  /* font size */
+  const fs = parseInt(localStorage.getItem(LS.FONT));
+  if (fs) { S.fontSize = fs; ed.style.fontSize = fs + 'px'; ln.style.fontSize = fs + 'px'; }
+
+  /* tabs */
+  try {
+    const raw = localStorage.getItem(LS.TABS);
+    if (raw) {
+      const d = JSON.parse(raw);
+      S.tabs   = d.tabs   || [];
+      S.nextId = d.nextId || (S.tabs.length + 1);
+      S.tabs.forEach(t => { if (!t.id) t.id = S.nextId++; });
+      if (S.tabs.length) {
+        const aid = parseInt(localStorage.getItem(LS.ACTIVE));
+        S.activeId = S.tabs.find(t => t.id === aid) ? aid : S.tabs[0].id;
+        const at = activeTab();
+        if (at) {
+          ed.value     = at.content;
+          ed.className = at.wrap ? 'wrap' : '';
+          $('tb-wrap').classList.toggle('on', at.wrap);
+          $('st-wrap').textContent = 'Wrap: ' + (at.wrap ? 'On' : 'Off');
+        }
+        renderTabs(); updateLineNums(); updateStatus();
+        return;
+      }
+    }
+  } catch(e) { console.warn('Storage load error', e); }
+  newTab();
+}
+
+/* ────────────────────────────────────────────────────────────
+   INDEXEDDB — stores FileSystemFileHandle objects across sessions.
+   localStorage cannot hold handles; IDB can via structured-clone.
+──────────────────────────────────────────────────────────── */
+const IDB = {
+  _db: null,
+  open() {
+    return new Promise((res, rej) => {
+      const req = indexedDB.open('NotepadProHandles', 1);
+      req.onupgradeneeded = e => e.target.result.createObjectStore('handles', { keyPath: 'tabId' });
+      req.onsuccess  = e => { this._db = e.target.result; res(); };
+      req.onerror    = ()  => { rej(); };
+    });
+  },
+  set(tabId, handle) {
+    if (!this._db || !handle) return;
+    const tx = this._db.transaction('handles', 'readwrite');
+    tx.objectStore('handles').put({ tabId, handle });
+  },
+  get(tabId) {
+    if (!this._db) return Promise.resolve(null);
+    return new Promise(res => {
+      const req = this._db.transaction('handles','readonly').objectStore('handles').get(tabId);
+      req.onsuccess = () => res(req.result ? req.result.handle : null);
+      req.onerror   = () => res(null);
+    });
+  },
+  del(tabId) {
+    if (!this._db) return;
+    this._db.transaction('handles','readwrite').objectStore('handles').delete(tabId);
+  },
+  getAll() {
+    if (!this._db) return Promise.resolve([]);
+    return new Promise(res => {
+      const req = this._db.transaction('handles','readonly').objectStore('handles').getAll();
+      req.onsuccess = () => res(req.result || []);
+      req.onerror   = () => res([]);
+    });
+  },
+};
+
+/* ────────────────────────────────────────────────────────────
+   FILE I/O
+──────────────────────────────────────────────────────────── */
+
+/* ── FILE SYSTEM ACCESS API check ───────────────────────────
+   Chrome / Edge: showOpenFilePicker / showSaveFilePicker allow
+   true in-place saves.  Firefox falls back to <a> download.
+──────────────────────────────────────────────────────────── */
+const HAS_FS_API = (typeof window.showSaveFilePicker === 'function');
+
+const TXT_OPTS = {
+  types: [{ description: 'Text file', accept: { 'text/plain': ['.txt'] } }],
+};
+
+/* Low-level write to a FileSystemFileHandle — no dialog */
+async function _writeHandle(handle, content) {
+  const writable = await handle.createWritable();
+  await writable.write(content);
+  await writable.close();
+}
+
+/* Ensure we have readwrite permission on a handle (may prompt once) */
+async function _ensurePermission(handle) {
+  let perm = await handle.queryPermission({ mode: 'readwrite' });
+  if (perm === 'prompt') perm = await handle.requestPermission({ mode: 'readwrite' });
+  return perm === 'granted';
+}
+
+/* Fallback: classic browser download — always creates a new file in Downloads */
+function _legacyDownload(t, filename) {
+  const a    = document.createElement('a');
+  a.href     = URL.createObjectURL(new Blob([t.content], { type: 'text/plain;charset=utf-8' }));
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+/* Open with FS API (Open button on Chrome/Edge) — captures the handle */
+async function openWithPicker() {
+  if (!HAS_FS_API) { $('file-input').click(); return; }
+  try {
+    const handles = await window.showOpenFilePicker({ multiple: true });
+    for (const handle of handles) {
+      const file    = await handle.getFile();
+      const content = await file.text();
+      await _openWithHandle(handle, file.name, content);
+    }
+  } catch (e) {
+    if (e.name !== 'AbortError') $('file-input').click(); // fallback
+  }
+}
+
+/* Shared helper: create tab + store handle in IDB */
+async function _openWithHandle(handle, name, content) {
+  newTab(name, content);
+  const t = activeTab();
+  if (!t) return;
+  t.savedName  = name;
+  t.fileHandle = handle;
+  IDB.set(t.id, handle);
+}
+
+/* Fallback openFile — no handle available (Firefox / file-input) */
+function openFile(file) {
+  const r = new FileReader();
+  r.onload  = e => {
+    newTab(file.name, e.target.result);
+    const t = activeTab();
+    if (t) t.savedName = file.name; // no handle, but at least name is set
+  };
+  r.onerror = () => alert('Could not read: ' + file.name);
+  r.readAsText(file, 'UTF-8');
+}
+
+/* ── SMART SAVE (Ctrl+S)
+   • Has handle + permission → write in-place silently ✓
+   • Has handle, permission lost → re-request then write ✓
+   • No handle, FS API available → native Save dialog (once), then in-place
+   • No handle, no FS API → our name modal + legacy download
+──────────────────────────────────────────────────────────── */
+async function downloadFile() {
+  stashCurrent();
+  const t = activeTab();
+  if (!t) return;
+
+  if (t.fileHandle) {
+    try {
+      const ok = await _ensurePermission(t.fileHandle);
+      if (!ok) { flash('⚠ Permission denied — please try Save As'); return; }
+      await _writeHandle(t.fileHandle, t.content);
+      t.modified = false;
+      renderTabs();
+      flash(`✓ Saved — "${t.savedName}"`);
+      save();
+    } catch (e) {
+      flash('⚠ Save failed: ' + e.message);
+    }
+    return;
+  }
+
+  /* No handle yet — pick a location */
+  openSaveAs();
+}
+
+/* ── SAVE AS — always lets user pick name / location ─────── */
+function openSaveAs() {
+  stashCurrent();
+  const t = activeTab();
+  if (!t) return;
+  const base = (t.savedName || t.title || 'Untitled').replace(/\.txt$/i, '');
+  $('saveas-inp').value = base;
+  openModal('m-saveas');
+  const inp = $('saveas-inp');
+  inp.focus();
+  inp.setSelectionRange(0, inp.value.length);
+}
+
+async function doSaveAs() {
+  const t = activeTab();
+  if (!t) return;
+  let name = $('saveas-inp').value.trim() || 'Untitled';
+  if (!name.toLowerCase().endsWith('.txt')) name += '.txt';
+  closeModal('m-saveas');
+
+  if (HAS_FS_API) {
+    try {
+      const handle = await window.showSaveFilePicker({ suggestedName: name, ...TXT_OPTS });
+      name          = handle.name;
+      t.fileHandle  = handle;
+      t.savedName   = name;
+      t.title       = name;
+      await _writeHandle(handle, t.content);
+      IDB.set(t.id, handle);  /* persist handle — survives browser restart */
+      t.modified = false;
+      renderTabs();
+      flash(`✓ Saved — "${name}"`);
+      save();
+    } catch (e) {
+      if (e.name !== 'AbortError') flash('⚠ Could not save: ' + e.message);
+    }
+  } else {
+    /* Firefox fallback — legacy download */
+    t.savedName = name;
+    t.title     = name;
+    t.modified  = false;
+    _legacyDownload(t, name);
+    renderTabs();
+    flash(`✓ Downloaded — "${name}" (re-saves will also download)`);
+    save();
+  }
+}
+
+/* ────────────────────────────────────────────────────────────
+   COPY ALL
+──────────────────────────────────────────────────────────── */
+function copyAll() {
+  if (!ed.value) return;
+  navigator.clipboard.writeText(ed.value)
+    .then(() => flash('✓ Copied!'))
+    .catch(() => { ed.select(); document.execCommand('copy'); flash('✓ Copied!'); });
+}
+
+const hl = $('hl-layer');
+
+/* ────────────────────────────────────────────────────────────
+   HIGHLIGHT LAYER — renders coloured marks behind the textarea
+──────────────────────────────────────────────────────────── */
+
+/* Escape text for safe innerHTML insertion */
+function _esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* Sync overlay font/wrap state to match the textarea */
+function syncHlStyle() {
+  hl.style.fontSize = ed.style.fontSize || '';
+  hl.className = ed.className; /* picks up .wrap */
+}
+
+/* Render ranges onto the highlight layer.
+   ranges: [{s, e, cls}]  cls = 'hl-all' | 'hl-cur' | 'hl-sel'
+   Ranges must be sorted by .s; overlapping ranges are skipped. */
+function renderHighlights(ranges) {
+  syncHlStyle();
+  const text = ed.value;
+  let html = '', last = 0;
+  for (const {s, e, cls} of ranges) {
+    if (s < last) continue; // skip overlapping
+    html += _esc(text.slice(last, s));
+    html += `<mark class="${cls}">${_esc(text.slice(s, e))}</mark>`;
+    last = e;
+  }
+  html += _esc(text.slice(last));
+  hl.innerHTML = html;
+  /* Sync scroll so overlay aligns with the textarea */
+  hl.scrollTop  = ed.scrollTop;
+  hl.scrollLeft = ed.scrollLeft;
+}
+
+function clearHighlights() {
+  hl.innerHTML = '';
+}
+
+/* ────────────────────────────────────────────────────────────
+   SEARCH
+──────────────────────────────────────────────────────────── */
+let _matches = [];
+let _mIdx    = -1;
+let _selHighlightActive = false; /* true when highlights come from selection */
+
+function openSearch() {
+  _selHighlightActive = false;
+  $('search-bar').classList.add('open');
+  $('search-input').focus();
+  $('search-input').select();
+  doSearch();
+}
+
+function closeSearch() {
+  $('search-bar').classList.remove('open');
+  _matches = []; _mIdx = -1;
+  $('match-count').textContent = '';
+  clearHighlights();
+  ed.focus();
+}
+
+function doSearch() {
+  _selHighlightActive = false;
+  const q  = $('search-input').value;
+  const cs = $('s-case').checked;
+  const rx = $('s-regex').checked;
+  const mc = $('match-count');
+  _matches = []; _mIdx = -1;
+  if (!q) { mc.textContent = ''; clearHighlights(); return; }
+  const text = ed.value;
+  try {
+    const re = rx ? new RegExp(q, cs ? 'g' : 'gi')
+                  : new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), cs ? 'g' : 'gi');
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      _matches.push({ s: m.index, e: m.index + m[0].length });
+      if (re.lastIndex === m.index) re.lastIndex++;
+    }
+    mc.textContent = _matches.length ? `${_matches.length} match${_matches.length > 1 ? 'es' : ''}` : 'No matches';
+    if (_matches.length) { _refreshSearchHighlights(); goMatch(0); }
+    else clearHighlights();
+  } catch(e) { mc.textContent = 'Invalid pattern'; clearHighlights(); }
+}
+
+/* Render all search matches: amber for all, orange for current */
+function _refreshSearchHighlights() {
+  const ranges = _matches.map((m, i) => ({
+    s: m.s, e: m.e, cls: i === _mIdx ? 'hl-cur' : 'hl-all'
+  }));
+  renderHighlights(ranges);
+}
+
+function goMatch(i) {
+  if (!_matches.length) return;
+  _mIdx = ((i % _matches.length) + _matches.length) % _matches.length;
+  const m = _matches[_mIdx];
+
+  /* Update highlights — current match gets orange */
+  _refreshSearchHighlights();
+
+  /* Scroll editor to the match */
+  const lh = parseFloat(getComputedStyle(ed).lineHeight) || 22;
+  const l  = ed.value.substring(0, m.s).split('\n').length;
+  ed.scrollTop = Math.max(0, (l - 4) * lh);
+  hl.scrollTop = ed.scrollTop;
+
+  /* Select in the textarea so position shows in status bar */
+  ed.focus();
+  ed.setSelectionRange(m.s, m.e);
+
+  $('match-count').textContent = `${_mIdx + 1} / ${_matches.length}`;
+
+  /* Return focus to search box so typing stays there */
+  if ($('search-bar').classList.contains('open')) {
+    setTimeout(() => $('search-input').focus(), 0);
+  }
+}
+
+/* ────────────────────────────────────────────────────────────
+   SELECTION-BASED HIGHLIGHT
+   When user selects ≥2 chars in the editor, all other
+   occurrences of that text are highlighted in indigo.
+──────────────────────────────────────────────────────────── */
+function highlightSelection() {
+  /* Don't override an active find-bar search */
+  if ($('search-bar').classList.contains('open')) return;
+
+  const sel = ed.value.substring(ed.selectionStart, ed.selectionEnd);
+  if (!sel || sel.trim().length < 2) { clearHighlights(); _selHighlightActive = false; return; }
+
+  const text  = ed.value;
+  const re    = new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), 'g');
+  const ranges = [];
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    ranges.push({ s: m.index, e: m.index + m[0].length, cls: 'hl-sel' });
+  }
+  if (ranges.length > 1) { /* only highlight if more than just the selection itself */
+    renderHighlights(ranges);
+    _selHighlightActive = true;
+  } else {
+    clearHighlights();
+    _selHighlightActive = false;
+  }
+}
+
+/* ────────────────────────────────────────────────────────────
+   REPLACE
+──────────────────────────────────────────────────────────── */
+function openReplace() {
+  $('r-find').value = $('search-input').value || '';
+  $('r-info').textContent = '';
+  openModal('m-replace');
+  $('r-find').focus();
+}
+
+function doReplaceOne() {
+  const f = $('r-find').value, r = $('r-with').value;
+  if (!f) return;
+  const re  = new RegExp(f.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), 'i');
+  const nv  = ed.value.replace(re, r);
+  if (nv !== ed.value) { ed.value = nv; onChange(); $('r-info').textContent = '1 replacement made.'; }
+  else { $('r-info').textContent = 'Text not found.'; }
+}
+
+function doReplaceAll() {
+  const f = $('r-find').value, r = $('r-with').value;
+  if (!f) return;
+  const re  = new RegExp(f.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), 'gi');
+  let cnt   = 0;
+  ed.value  = ed.value.replace(re, () => { cnt++; return r; });
+  onChange();
+  $('r-info').textContent = cnt ? `${cnt} replacement${cnt > 1 ? 's' : ''} made.` : 'No matches found.';
+}
+
+/* ────────────────────────────────────────────────────────────
+   RENAME
+──────────────────────────────────────────────────────────── */
+let _renamingId = null;
+function openRenameFor(id) {
+  _renamingId = id;
+  const t = S.tabs.find(x => x.id === id);
+  $('rename-inp').value = t ? t.title : '';
+  openModal('m-rename');
+  $('rename-inp').focus(); $('rename-inp').select();
+}
+
+function doRename() {
+  const v = $('rename-inp').value.trim();
+  const t = S.tabs.find(x => x.id === _renamingId);
+  if (t && v) { t.title = v; renderTabs(); save(); }
+  closeModal('m-rename');
+}
+
+/* ────────────────────────────────────────────────────────────
+   CLEAR
+──────────────────────────────────────────────────────────── */
+function doClear() {
+  ed.value = '';
+  onChange();
+  closeModal('m-clear');
+  ed.focus();
+}
+
+/* ────────────────────────────────────────────────────────────
+   EDITOR CHANGE
+──────────────────────────────────────────────────────────── */
+function onChange() {
+  const t = activeTab();
+  if (t) { t.content = ed.value; t.modified = true; }
+  updateLineNums();
+  updateStatus();
+  renderTabs();
+  /* Re-run search so highlights stay in sync after edits */
+  if ($('search-bar').classList.contains('open') && $('search-input').value) {
+    doSearch();
+  } else if (!_selHighlightActive) {
+    clearHighlights();
+  }
+  save();
+}
+
+/* ────────────────────────────────────────────────────────────
+   DRAG & DROP
+──────────────────────────────────────────────────────────── */
+function initDrop() {
+  const ov = $('drop-overlay');
+
+  document.addEventListener('dragover',  e => { e.preventDefault(); ov.classList.add('show'); });
+  document.addEventListener('dragleave', e => { if (!e.relatedTarget) ov.classList.remove('show'); });
+  document.addEventListener('drop', async e => {
+    e.preventDefault();
+    ov.classList.remove('show');
+
+    if (HAS_FS_API && e.dataTransfer.items) {
+      /* FS API path: capture the file handle so future saves are in-place */
+      for (const item of [...e.dataTransfer.items]) {
+        if (item.kind !== 'file') continue;
+        try {
+          const handle = await item.getAsFileSystemHandle();
+          if (handle && handle.kind === 'file') {
+            const file    = await handle.getFile();
+            const content = await file.text();
+            await _openWithHandle(handle, file.name, content);
+          }
+        } catch (_) {
+          /* getAsFileSystemHandle not supported for this item — fallback */
+          const file = item.getAsFile();
+          if (file) openFile(file);
+        }
+      }
+    } else {
+      /* Firefox fallback */
+      [...e.dataTransfer.files].forEach(openFile);
+    }
+  });
+}
+
+/* ────────────────────────────────────────────────────────────
+   KEYBOARD SHORTCUTS
+──────────────────────────────────────────────────────────── */
+function initKeys() {
+  document.addEventListener('keydown', e => {
+    const c = e.ctrlKey || e.metaKey;
+    if (!c) return;
+    const key = e.key.toLowerCase();
+    if (key === 'n') { e.preventDefault(); newTab(); }
+    else if (key === 'o') { e.preventDefault(); openWithPicker(); }
+    else if (key === 's') { e.preventDefault(); downloadFile(); }
+    else if (key === 'f') { e.preventDefault(); openSearch(); }
+    else if (key === 'h') { e.preventDefault(); openReplace(); }
+    else if (key === 'w') { e.preventDefault(); closeTab(S.activeId); }
+  });
+
+  /* Tab key in editor → spaces */
+  ed.addEventListener('keydown', e => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const s = ed.selectionStart, en = ed.selectionEnd;
+      ed.value = ed.value.substring(0, s) + '    ' + ed.value.substring(en);
+      ed.selectionStart = ed.selectionEnd = s + 4;
+      onChange();
+    }
+  });
+
+  /* Enter in search → next; Shift+Enter → prev */
+  $('search-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); e.shiftKey ? goMatch(_mIdx - 1) : goMatch(_mIdx + 1); }
+  });
+
+  /* Enter in rename */
+  $('rename-inp').addEventListener('keydown', e => { if (e.key === 'Enter') doRename(); });
+
+  /* Escape closes overlays */
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if ($('m-saveas').classList.contains('open'))   closeModal('m-saveas');
+    if ($('search-bar').classList.contains('open')) closeSearch();
+    if ($('m-replace').classList.contains('open'))  closeModal('m-replace');
+    if ($('m-rename').classList.contains('open'))   closeModal('m-rename');
+    if ($('m-clear').classList.contains('open'))    closeModal('m-clear');
+    if ($('tools-panel').classList.contains('open')) $('tools-panel').classList.remove('open');
+  });
+}
+
+/* ────────────────────────────────────────────────────────────
+   TOOLS PANEL
+──────────────────────────────────────────────────────────── */
+function openTools() { $('tools-panel').classList.add('open'); renderTool(S.currentTool); }
+function closeTools() { $('tools-panel').classList.remove('open'); }
+
+function renderTool(name) {
+  S.currentTool = name;
+  document.querySelectorAll('.tool-tab').forEach(t => t.classList.toggle('on', t.dataset.tool === name));
+  name === 'base64' ? buildBase64() : buildJson();
+}
+
+/* ── BASE64 TOOL ─────────────────────────────────────────── */
+function buildBase64() {
+  $('tool-body').innerHTML = `
+    <div class="tsection">
+      <label>Input Text / Base64</label>
+      <textarea class="tool-ta" id="b-in" placeholder="Paste text or Base64 here…"></textarea>
+    </div>
+    <div class="tactions">
+      <button class="btn btn-primary" id="b-enc">Text → Base64</button>
+      <button class="btn" id="b-dec">Base64 → Text</button>
+      <button class="btn" id="b-copy">Copy Result</button>
+      <button class="btn" id="b-toeditor">→ Editor</button>
+      <button class="btn" id="b-clr">Clear</button>
+    </div>
+    <div class="tsection">
+      <label>Result</label>
+      <div class="tool-result" id="b-out"></div>
+    </div>
+  `;
+
+  const inp = $('b-in'), out = $('b-out');
+
+  $('b-enc').onclick = () => {
+    try {
+      out.textContent = btoa(unescape(encodeURIComponent(inp.value)));
+      out.className = 'tool-result';
+    } catch(e) { out.textContent = 'Error: ' + e.message; out.className = 'tool-result err'; }
+  };
+  $('b-dec').onclick = () => {
+    try {
+      out.textContent = decodeURIComponent(escape(atob(inp.value.trim())));
+      out.className = 'tool-result';
+    } catch(e) { out.textContent = 'Error: Invalid Base64 input.'; out.className = 'tool-result err'; }
+  };
+  $('b-copy').onclick = () => {
+    if (!out.textContent) return;
+    navigator.clipboard.writeText(out.textContent).catch(() => {});
+    flash('✓ Copied!');
+  };
+  $('b-toeditor').onclick = () => {
+    if (!out.textContent) return;
+    ed.value += (ed.value ? '\n' : '') + out.textContent;
+    onChange(); closeTools();
+  };
+  $('b-clr').onclick = () => { inp.value = ''; out.textContent = ''; out.className = 'tool-result'; };
+
+  /* Pre-fill with editor selection */
+  const sel = ed.value.substring(ed.selectionStart, ed.selectionEnd);
+  if (sel) inp.value = sel;
+}
+
+/* ── JSON TOOL ───────────────────────────────────────────── */
+function buildJson() {
+  $('tool-body').innerHTML = `
+    <div class="tsection">
+      <label>JSON Input</label>
+      <textarea class="tool-ta" id="j-in" placeholder="Paste JSON here…" style="min-height:150px"></textarea>
+    </div>
+    <div class="tactions">
+      <button class="btn btn-primary" id="j-fmt">Pretty Print</button>
+      <button class="btn" id="j-min">Minify</button>
+      <button class="btn" id="j-val">Validate</button>
+      <button class="btn" id="j-copy">Copy Result</button>
+      <button class="btn" id="j-toeditor">→ Editor</button>
+      <button class="btn" id="j-frmeditor">← From Editor</button>
+    </div>
+    <div>
+      <input type="text" class="tool-search" id="j-search" placeholder="Search within result…" autocomplete="off">
+    </div>
+    <div class="tsection">
+      <label>Result</label>
+      <div class="tool-result" id="j-out" style="max-height:340px"></div>
+    </div>
+    <div class="tinfo" id="j-info"></div>
+  `;
+
+  const inp  = $('j-in'), out = $('j-out'), info = $('j-info'), srch = $('j-search');
+  let lastText = '';
+
+  /* Syntax highlight JSON text → HTML */
+  function highlight(str) {
+    const h = str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    return h.replace(
+      /("(?:\\u[0-9A-Fa-f]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(?:true|false)\b|\bnull\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g,
+      m => {
+        let c = 'jn';
+        if (m[0]==='"') c = m.trimEnd().endsWith(':') ? 'jk' : 'js';
+        else if (m==='true'||m==='false') c = 'jb';
+        else if (m==='null') c = 'jnl';
+        return `<span class="${c}">${m}</span>`;
+      }
+    );
+  }
+
+  function show(txt, isErr) {
+    lastText = isErr ? '' : txt;
+    out.className = 'tool-result' + (isErr ? ' err' : '');
+    out.innerHTML = isErr ? escHtml(txt) : highlight(txt);
+  }
+
+  function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  function tryParse() {
+    try { return { ok:true,  val: JSON.parse(inp.value) };
+    } catch(e) { return { ok:false, msg: e.message }; }
+  }
+
+  $('j-fmt').onclick = () => {
+    const r = tryParse();
+    if (!r.ok) { show('❌ ' + r.msg, true); info.textContent=''; return; }
+    show(JSON.stringify(r.val, null, 2), false);
+    info.style.color='var(--success)'; info.textContent='✓ Valid JSON';
+  };
+
+  $('j-min').onclick = () => {
+    const r = tryParse();
+    if (!r.ok) { show('❌ ' + r.msg, true); info.textContent=''; return; }
+    show(JSON.stringify(r.val), false);
+    info.style.color='var(--success)'; info.textContent='✓ Minified';
+  };
+
+  $('j-val').onclick = () => {
+    const r = tryParse();
+    out.innerHTML='';
+    if (r.ok) {
+      out.className='tool-result';
+      info.style.color='var(--success)';
+      info.textContent='✓ Valid JSON!';
+    } else {
+      out.className='tool-result err';
+      info.style.color='var(--danger)';
+      info.textContent='❌ ' + r.msg;
+    }
+  };
+
+  $('j-copy').onclick = () => {
+    if (!lastText) return;
+    navigator.clipboard.writeText(lastText).catch(()=>{});
+    flash('✓ Copied!');
+  };
+
+  $('j-toeditor').onclick = () => {
+    if (!lastText) return;
+    ed.value += (ed.value?'\n':'') + lastText;
+    onChange(); closeTools();
+  };
+
+  $('j-frmeditor').onclick = () => { inp.value = ed.value; };
+
+  /* Search within result */
+  srch.addEventListener('input', () => {
+    if (!lastText) return;
+    const q = srch.value.trim();
+    if (!q) { out.innerHTML = highlight(lastText); return; }
+    const safe = q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    const re   = new RegExp(`(${safe})`, 'gi');
+    /* Highlight over already-highlighted HTML: mark plain-text occurrences */
+    /* Re-highlight then apply search marks to text nodes */
+    const base = highlight(lastText);
+    /* Simple approach: mark within text but avoid inside tags */
+    out.innerHTML = base.replace(re, '<mark class="sh">$1</mark>');
+  });
+
+  /* Pre-fill from editor if it looks like JSON */
+  const ev = ed.value.trim();
+  if (ev.startsWith('{') || ev.startsWith('[')) inp.value = ev;
+}
+
+/* ────────────────────────────────────────────────────────────
+   WIRE EVENTS
+──────────────────────────────────────────────────────────── */
+function initEvents() {
+  /* Title bar */
+  $('btn-dark').onclick       = toggleDark;
+  $('btn-tools-open').onclick = openTools;
+
+  /* Tab bar */
+  $('tab-new').onclick = () => newTab();
+
+  /* Toolbar */
+  $('tb-new').onclick     = () => newTab();
+  $('tb-open').onclick    = () => openWithPicker();
+  $('tb-save').onclick    = downloadFile;
+  $('tb-saveas').onclick  = () => openSaveAs();
+  $('tb-undo').onclick    = () => { ed.focus(); document.execCommand('undo'); };
+  $('tb-redo').onclick    = () => { ed.focus(); document.execCommand('redo'); };
+  $('tb-all').onclick     = () => { ed.focus(); ed.select(); };
+  $('tb-copy').onclick    = copyAll;
+  $('tb-clear').onclick   = () => openModal('m-clear');
+  $('tb-find').onclick    = openSearch;
+  $('tb-replace').onclick = openReplace;
+  $('tb-wrap').onclick    = toggleWrap;
+  $('tb-fd').onclick      = () => changeFont(-1);
+  $('tb-fi').onclick      = () => changeFont(1);
+
+  /* Search bar */
+  $('search-input').addEventListener('input', doSearch);
+  $('s-case').addEventListener('change', doSearch);
+  $('s-regex').addEventListener('change', doSearch);
+  $('btn-prev').onclick   = () => goMatch(_mIdx - 1);
+  $('btn-next').onclick   = () => goMatch(_mIdx + 1);
+  $('btn-sclose').onclick = closeSearch;
+
+  /* Save As modal */
+  $('saveas-ok').onclick = doSaveAs;
+  $('saveas-inp').addEventListener('keydown', e => { if (e.key === 'Enter') doSaveAs(); });
+
+  /* Replace modal */
+  $('r-one').onclick = doReplaceOne;
+  $('r-all').onclick = doReplaceAll;
+
+  /* Rename modal */
+  $('rename-ok').onclick = doRename;
+
+  /* Clear modal */
+  $('clear-ok').onclick = doClear;
+
+  /* data-close buttons on modals */
+  document.querySelectorAll('[data-close]').forEach(btn => {
+    btn.addEventListener('click', () => closeModal(btn.dataset.close));
+  });
+
+  /* Click outside modal to close */
+  document.querySelectorAll('.modal-bg').forEach(bg => {
+    bg.addEventListener('click', e => { if (e.target === bg) bg.classList.remove('open'); });
+  });
+
+  /* Tools panel */
+  $('btn-tools-close').onclick = closeTools;
+  document.querySelectorAll('.tool-tab').forEach(t => {
+    t.addEventListener('click', () => renderTool(t.dataset.tool));
+  });
+
+  /* File input */
+  $('file-input').addEventListener('change', () => {
+    [...$('file-input').files].forEach(openFile);
+    $('file-input').value = '';
+  });
+
+  /* Editor */
+  ed.addEventListener('input',  onChange);
+  ed.addEventListener('keyup',  updateStatus);
+  ed.addEventListener('click',  updateStatus);
+  ed.addEventListener('scroll', () => {
+    ln.scrollTop  = ed.scrollTop;
+    hl.scrollTop  = ed.scrollTop;
+    hl.scrollLeft = ed.scrollLeft;
+  });
+  /* Selection-based highlight: trigger on mouseup and keyup */
+  ed.addEventListener('mouseup', () => setTimeout(highlightSelection, 0));
+  ed.addEventListener('keyup',   () => { updateStatus(); highlightSelection(); });
+}
+
+/* ────────────────────────────────────────────────────────────
+   INIT
+──────────────────────────────────────────────────────────── */
+async function init() {
+  /* Open IndexedDB before anything else */
+  await IDB.open().catch(() => {/* IDB unavailable — in-place saves won't survive restart */});
+
+  initEvents();
+  initDrop();
+  initKeys();
+  loadStorage();
+
+  /* Restore file handles from IDB into in-memory tabs */
+  await restoreHandles();
+}
+
+/* After tabs are loaded from localStorage, re-attach their file handles from IDB.
+   The browser may show a one-time permission prompt on the first Ctrl+S after restart. */
+async function restoreHandles() {
+  const all = await IDB.getAll();
+  for (const { tabId, handle } of all) {
+    const t = S.tabs.find(x => x.id === tabId);
+    if (!t) { IDB.del(tabId); continue; }  /* orphan — clean up */
+    t.fileHandle = handle;
+    /* Pre-check permission so the status bar can show a hint */
+    try {
+      const perm = await handle.queryPermission({ mode: 'readwrite' });
+      if (perm !== 'granted') {
+        /* Permission needs re-confirming — Ctrl+S will prompt once */
+        flash(`🔒 "${t.savedName}" — press Ctrl+S once to re-allow saving`, 4000);
+      }
+    } catch (_) { t.fileHandle = null; }
+  }
+}
+
+init();
+</script>
+</body>
+</html>
